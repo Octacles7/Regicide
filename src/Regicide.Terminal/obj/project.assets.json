@@ -1,0 +1,94 @@
+{
+  "version": 3,
+  "targets": {
+    "net8.0": {
+      "Regicide.Engine/1.0.0": {
+        "type": "project",
+        "framework": ".NETCoreApp,Version=v8.0",
+        "compile": {
+          "bin/placeholder/Regicide.Engine.dll": {}
+        },
+        "runtime": {
+          "bin/placeholder/Regicide.Engine.dll": {}
+        }
+      }
+    }
+  },
+  "libraries": {
+    "Regicide.Engine/1.0.0": {
+      "type": "project",
+      "path": "../Regicide.Engine/Regicide.Engine.csproj",
+      "msbuildProject": "../Regicide.Engine/Regicide.Engine.csproj"
+    }
+  },
+  "projectFileDependencyGroups": {
+    "net8.0": [
+      "Regicide.Engine >= 1.0.0"
+    ]
+  },
+  "packageFolders": {
+    "C:\\Users\\chris\\.nuget\\packages\\": {}
+  },
+  "project": {
+    "version": "1.0.0",
+    "restore": {
+      "projectUniqueName": "C:\\Users\\chris\\OneDrive\\Desktop\\Projects\\Regicide\\src\\Regicide.Terminal\\Regicide.Terminal.csproj",
+      "projectName": "Regicide.Terminal",
+      "projectPath": "C:\\Users\\chris\\OneDrive\\Desktop\\Projects\\Regicide\\src\\Regicide.Terminal\\Regicide.Terminal.csproj",
+      "packagesPath": "C:\\Users\\chris\\.nuget\\packages\\",
+      "outputPath": "C:\\Users\\chris\\OneDrive\\Desktop\\Projects\\Regicide\\src\\Regicide.Terminal\\obj\\",
+      "projectStyle": "PackageReference",
+      "configFilePaths": [
+        "C:\\Users\\chris\\AppData\\Roaming\\NuGet\\NuGet.Config"
+      ],
+      "originalTargetFrameworks": [
+        "net8.0"
+      ],
+      "sources": {
+        "https://api.nuget.org/v3/index.json": {}
+      },
+      "frameworks": {
+        "net8.0": {
+          "targetAlias": "net8.0",
+          "projectReferences": {
+            "C:\\Users\\chris\\OneDrive\\Desktop\\Projects\\Regicide\\src\\Regicide.Engine\\Regicide.Engine.csproj": {
+              "projectPath": "C:\\Users\\chris\\OneDrive\\Desktop\\Projects\\Regicide\\src\\Regicide.Engine\\Regicide.Engine.csproj"
+            }
+          }
+        }
+      },
+      "warningProperties": {
+        "warnAsError": [
+          "NU1605"
+        ]
+      },
+      "restoreAuditProperties": {
+        "enableAudit": "true",
+        "auditLevel": "low",
+        "auditMode": "direct"
+      }
+    },
+    "frameworks": {
+      "net8.0": {
+        "targetAlias": "net8.0",
+        "imports": [
+          "net461",
+          "net462",
+          "net47",
+          "net471",
+          "net472",
+          "net48",
+          "net481"
+        ],
+        "assetTargetFallback": true,
+        "warn": true,
+        "frameworkReferences": {
+          "Microsoft.NETCore.App": {
+            "privateAssets": "all"
+          }
+        },
+        "runtimeIdentifierGraphPath": "C:\\Program Files\\dotnet\\sdk\\8.0.420/PortableRuntimeIdentifierGraph.json"
+      }
+    }
+  }
+}

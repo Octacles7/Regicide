@@ -1,0 +1,11 @@
+C:\Users\chris\OneDrive\Desktop\Projects\Regicide\src\Regicide.Engine\bin\Debug\net8.0\Regicide.Engine.deps.json
+C:\Users\chris\OneDrive\Desktop\Projects\Regicide\src\Regicide.Engine\bin\Debug\net8.0\Regicide.Engine.dll
+C:\Users\chris\OneDrive\Desktop\Projects\Regicide\src\Regicide.Engine\bin\Debug\net8.0\Regicide.Engine.pdb
+C:\Users\chris\OneDrive\Desktop\Projects\Regicide\src\Regicide.Engine\obj\Debug\net8.0\Regicide.Engine.GeneratedMSBuildEditorConfig.editorconfig
+C:\Users\chris\OneDrive\Desktop\Projects\Regicide\src\Regicide.Engine\obj\Debug\net8.0\Regicide.Engine.AssemblyInfoInputs.cache
+C:\Users\chris\OneDrive\Desktop\Projects\Regicide\src\Regicide.Engine\obj\Debug\net8.0\Regicide.Engine.AssemblyInfo.cs
+C:\Users\chris\OneDrive\Desktop\Projects\Regicide\src\Regicide.Engine\obj\Debug\net8.0\Regicide.Engine.csproj.CoreCompileInputs.cache
+C:\Users\chris\OneDrive\Desktop\Projects\Regicide\src\Regicide.Engine\obj\Debug\net8.0\Regicide.Engine.dll
+C:\Users\chris\OneDrive\Desktop\Projects\Regicide\src\Regicide.Engine\obj\Debug\net8.0\refint\Regicide.Engine.dll
+C:\Users\chris\OneDrive\Desktop\Projects\Regicide\src\Regicide.Engine\obj\Debug\net8.0\Regicide.Engine.pdb
+C:\Users\chris\OneDrive\Desktop\Projects\Regicide\src\Regicide.Engine\obj\Debug\net8.0\ref\Regicide.Engine.dll
