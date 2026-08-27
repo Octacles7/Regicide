@@ -24,34 +24,15 @@ class Program {
             Console.Write("Your Move: ");
             string input = Console.ReadLine() ?? string.Empty;
 
-            if (input[0] == 'p' || input[0] == 'P') {
-                Console.WriteLine("Quitting game...");
-                break;
-            }
-            if (input[0] == 'd' || input[0] == 'D') {
-                Console.WriteLine("Press any key to continue...");
-                Console.ReadKey();
-                continue;
-            }
-            if (input[0] == 's' || input[0] == 'S') {
-                if (input[1] == 't' || input[1] == 'T') {
-                    game.Tavern.Sort();
-                }
-                else if (input[1] == 'c' || input[1] == 'C') {
-                    game.Castle.Sort();
-                }
-                else if (input[1] == 'd' || input[1] == 'D') {
-                    game.Discard.Sort();
-                }
-                Console.WriteLine("Press any key to continue...");
-                Console.ReadKey();
-                continue;
-            }
-            if (input[0] == 'c' || input[0] == 'C') {
-                game.PlayCards(new List<Card>());
-                continue;
+            switch (input.ToLower()[0]) {
+                case 'q':
+                    Console.WriteLine("Quitting game...");
+                    return;
+                default:
+                    break;
             }
 
+            // Card resolution
             List<Card> chosenCards = InputParser.ParseCards(input, game.PlayerHand);
 
             if (chosenCards.Count == 0) {
@@ -68,9 +49,7 @@ class Program {
             // Play move
             int retaliationDamage = game.PlayCards(chosenCards);
 
-            if (retaliationDamage <= 0) {
-                continue;
-            }
+            if (retaliationDamage == 0) continue;
 
             if (game.PlayerHand.Sum(card => card.Value) < retaliationDamage) {
                 Console.WriteLine("Not enough damage in hand to discard. Game Over!");
@@ -79,35 +58,26 @@ class Program {
                 break;
             }
 
-        RetaliationStart:
-            Console.Clear();
-            TerminalDisplay.RenderBoard(game.PlayerHand, game.ActiveBoss, game.Discard, game.Tavern, game.Castle);
-            Console.WriteLine($"The boss retaliates for {retaliationDamage} damage! Please select cards to discard from your hand.");
-            Console.Write("Cards to discard: ");
-            string discardInput = Console.ReadLine() ?? string.Empty;
+            while (true) {
+                Console.Clear();
+                TerminalDisplay.RenderBoard(game.PlayerHand, game.ActiveBoss, game.Discard, game.Tavern, game.Castle);
+                Console.WriteLine($"The boss retaliates for {retaliationDamage} damage! Please select cards to discard from your hand.");
+                Console.Write("Cards to discard: ");
+                string discardInput = Console.ReadLine() ?? string.Empty;
 
-            List<Card> discardCards = InputParser.ParseCards(discardInput, game.PlayerHand);
+                List<Card> discardCards = InputParser.ParseCards(discardInput, game.PlayerHand);
 
-            if (discardCards.Sum(card => card.Value) < retaliationDamage) {
-                Console.WriteLine("Not enough damage discarded. Please select cards again.");
-                goto RetaliationStart;
+                if (discardCards.Sum(card => card.Value) >= retaliationDamage) {
+                    game.Discard.AddToBottom(discardCards);
+                    game.PlayerHand.RemoveAll(card => discardCards.Contains(card));
+                    break;
+                }
+
+                Console.WriteLine("Not enough damage discarded. Please select cards again. Press any key to continue...");
+                Console.ReadKey();
             }
+        }
 
-            game.Discard.AddToBottom(discardCards);
-            game.PlayerHand.RemoveAll(card => discardCards.Contains(card));
-        }
-        if (game.IsVictory) {
-            Console.ForegroundColor = ConsoleColor.Green;
-            Console.WriteLine("================================================================");
-            Console.WriteLine("        VICTORY! YOU HAVE DEFEATED THE CASTLE DECK!             ");
-            Console.WriteLine("================================================================");
-        }
-        else {
-            Console.ForegroundColor = ConsoleColor.Red;
-            Console.WriteLine("================================================================");
-            Console.WriteLine("        GAME OVER. The heroes have fallen to corruption.        ");
-            Console.WriteLine("================================================================");
-        }
-        Console.ResetColor();
+        TerminalDisplay.PrintGameOver(game.IsVictory);
     }
 }

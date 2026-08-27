@@ -41,10 +41,16 @@ public class Boss {
     }
 
     public int DamageHealth(int damage, bool hasClovers) {
-        
+        int damageDealt = hasClovers && Suit != Suit.Clovers ? 2 * damage : damage;
+        CurrentHealth -= damageDealt;
+        return damageDealt;
     }
 
     public int ReduceAttack(int reduction) {
-        
+        if (Suit == Suit.Spades) return 0;
+
+        int trueReduction = Math.Min(reduction, CurrentAttack);
+        CurrentAttack -= trueReduction;
+        return trueReduction;
     }
 }

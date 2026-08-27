@@ -1,7 +1,4 @@
 Bugs:
-- Display bugs
-- Playing cards not in hand
-- Unexpected gameover crashes
 
 How to obtain gold:
 - 10 base gold for every damage dealt
@@ -21,7 +18,10 @@ How to spend gold:
 - 500 gold: Mulligan entire hand with tavern, drawing new hand of same size (only if no diamonds in hand)
 - 250, 1000, 2500, 5000 gold: Increase permanent hand size by 1 (up to 12)
 - 500 gold: Next diamond draw may exceed hand limit
+- 500 gold: Next diamond draws from discard pile
+- 500 gold: Elevates all face cards to top of tavern deck
 - 750 gold: Next combo may exceed combo limit
+- 1000 gold: Aces act as 14 when played by self
 - 2000 gold: Nullify boss suit power
 - 2500 gold: Bank - Multiplies gold by 1.25x after defeating a boss
 - 10000 gold: Finisher combo - Empty entire hand, acting as a god combo (all suits to be resolved)
@@ -30,3 +30,6 @@ Hard mode possibilities:
 - Permanently locked to 7 hand size
 - +5 health to all bosses
 - Spade efficiency is halved
+- Joker final bosses
+- Aces as bosses
+- Mashup madness: Normal cards as bosses, with each boss being a group of small cards (poker hands)

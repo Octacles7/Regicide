@@ -11,7 +11,7 @@ namespace Regicide.Terminal.Views;
 public static class TerminalDisplay {
     public static void RenderBoard(List<Card> PlayerHand, Boss ActiveBoss, Deck Discard, Deck Tavern, Deck Castle) {
         PrintBanner("Board Overview");
-        PrintGameStats(ActiveBoss, Discard, Tavern, Castle, 0);
+        PrintGameStats(ActiveBoss, Discard, Tavern, Castle, 0); // Score is 0
         PrintBanner("Hand Overview");
         PrintCards(PlayerHand);
     }
@@ -26,9 +26,7 @@ public static class TerminalDisplay {
 
     private static void PrintBanner(string title) {
         PrintLine(TerminalConstants.BoardWidth);
-        for (int i = 0; i < (TerminalConstants.BoardWidth - title.Length) / 2; i++) {
-            Console.Write(" ");
-        }
+        for (int i = 0; i < (TerminalConstants.BoardWidth - title.Length) / 2; i++) Console.Write(" ");
         Console.WriteLine(title);
         PrintLine(TerminalConstants.BoardWidth);
     }
@@ -52,6 +50,8 @@ public static class TerminalDisplay {
     }
 
     private static void PrintCards(List<Card> cards) {
+        cards.Sort();
+
         var hearts = cards.Where(c => c.Suit == Suit.Hearts).Select(c => c.DisplayValue).ToList();
         var diamonds = cards.Where(c => c.Suit == Suit.Diamonds).Select(c => c.DisplayValue).ToList();
         var clovers = cards.Where(c => c.Suit == Suit.Clovers).Select(c => c.DisplayValue).ToList();
@@ -67,9 +67,7 @@ public static class TerminalDisplay {
         Console.WriteLine();
 
         for (int i = 0; i < 4; i++) {
-            for (int j = 0; j < TerminalConstants.ColumnWidth; j++) {
-                Console.Write("-");
-            }
+            for (int j = 0; j < TerminalConstants.ColumnWidth; j++) Console.Write("-");
             if (i < 3) Console.Write("+");
         }
         Console.WriteLine();
@@ -93,10 +91,24 @@ public static class TerminalDisplay {
         PrintLine(TerminalConstants.BoardWidth);
     }
 
-    private static void PrintLine(int length) {
-        for (int i = 0; i < length; i++) {
-            Console.Write("-");
+    public static void PrintGameOver(bool isVictory) {
+        if (isVictory) {
+            Console.ForegroundColor = ConsoleColor.Green;
+            Console.WriteLine("================================================================");
+            Console.WriteLine("        VICTORY! YOU HAVE DEFEATED THE CASTLE DECK!             ");
+            Console.WriteLine("================================================================");
         }
+        else {
+            Console.ForegroundColor = ConsoleColor.Red;
+            Console.WriteLine("================================================================");
+            Console.WriteLine("        GAME OVER. The heroes have fallen to corruption.        ");
+            Console.WriteLine("================================================================");
+        }
+        Console.ResetColor();
+    }
+
+    private static void PrintLine(int length) {
+        for (int i = 0; i < length; i++) Console.Write("-");
         Console.WriteLine();
     }
     private static string FormatBossColour(Boss boss, string text) {

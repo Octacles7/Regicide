@@ -64,10 +64,9 @@ public class GameState {
 
         // Do damage
         int damageDealt = ActiveBoss.DamageHealth(totalValue, totalSuits.Contains(Suit.Clovers));
-        ActiveBoss.CurrentHealth -= totalSuits.Contains(Suit.Clovers) && ActiveBoss.Suit != Suit.Clovers ? 2 * totalValue : totalValue;
 
         // Apply shielding
-        ActiveBoss.CurrentAttack -= Math.Min(totalSuits.Contains(Suit.Spades) && ActiveBoss.Suit != Suit.Spades ? totalValue : 0, ActiveBoss.CurrentAttack);
+        if (totalSuits.Contains(Suit.Spades)) ActiveBoss.ReduceAttack(totalValue);
 
         // Resolve remaining suits
         if (totalSuits.Contains(Suit.Hearts) && ActiveBoss.Suit != Suit.Hearts) RefreshTavern(totalValue);
@@ -78,6 +77,7 @@ public class GameState {
             ResolveDefeatedBoss();
             return 0;
         }
+
         return ActiveBoss.CurrentAttack;
     }
 
@@ -89,16 +89,23 @@ public class GameState {
     }
 
     public bool IsValidMove(List<Card> cards) {
+        // Trivial cases
         if (cards.Count == 0) return false;
         if (cards.Count == 1) return true;
 
-        int value = 0;
-        for (int i = 0; i < cards.Count; i++) {
-            if (!PlayerHand.Contains(cards[i])) return false;
-            if (cards[i].Value == 1) continue;
-            if (value == 0) value = cards[i].Value;
-            else if (value != cards[i].Value) return false;
-        }
+        // Cannot play cards not in hand
+        if (cards.Any(card => !PlayerHand.Contains(card))) return false;
+
+        // Cannot combine cards of different values (except for aces)
+        bool hasAces = cards.Any(card => card.Value == 1);
+        int distinctValues = cards.Select(card => card.Value).Distinct().Count();
+        if (distinctValues > 2 || (distinctValues == 2 && !hasAces)) return false;
+
+        // Total value excluding aces must not exceed 10 if there are multiple non-ace cards
+        int totalValueWithoutAces = cards.Where(card => card.Value != 1).Sum(card => card.Value);
+        bool hasMultipleDistinctNonAces = cards.Where(card => card.Value != 1).Select(card => card.Value).Distinct().Count() > 1;
+        if (hasMultipleDistinctNonAces && totalValueWithoutAces > 10) return false;
+
         return true;
     }
 
@@ -108,38 +115,23 @@ public class GameState {
 
     private void RefreshTavern(int count) {
         Discard.Shuffle();
-        if (count >= Discard.Count) {
-            Tavern.AddToBottom(Discard.Draw(Discard.Count));
-            return;
-        }
-        Tavern.AddToBottom(Discard.Draw(count));
+        Tavern.AddToBottom(Discard.Draw(Math.Min(count, Discard.Count)));
         Discard.Sort();
     }
 
     private void DrawTavern(int count) {
-        if (Tavern.Count == 0) {
-            return;
-        }
-        if (count >= Tavern.Count) {
-            PlayerHand.AddRange(Tavern.Draw(Tavern.Count));
-            return;
-        }
-        PlayerHand.AddRange(Tavern.Draw(count));
+        if (Tavern.Count == 0) return;
+        PlayerHand.AddRange(Tavern.Draw(Math.Min(count, Tavern.Count)));
     }
 
     private void ResolveDefeatedBoss() {
+        // Resolve used cards
         Discard.AddToBottom(TurnDiscard.Draw(TurnDiscard.Count));
-        if (ActiveBoss.CurrentHealth == 0) {
-            Tavern.AddToTop(ActiveBoss.Card);
-        }
-        else {
-            Discard.AddToTop(ActiveBoss.Card);
-        }
-        if (Castle.Count == 0) {
-            IsGameOver = true;
-            IsVictory = true;
-            return;
-        }
+
+        // Resolve boss card
+        if (ActiveBoss.CurrentHealth == 0) Tavern.AddToTop(ActiveBoss.Card);
+        else Discard.AddToTop(ActiveBoss.Card);
+
         SpawnBoss();
     }
 
@@ -149,6 +141,7 @@ public class GameState {
             IsVictory = true;
             return;
         }
+
         ActiveBoss = new Boss(Castle.Draw(1)[0]);
     }
 }
