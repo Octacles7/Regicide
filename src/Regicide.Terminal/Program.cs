@@ -53,8 +53,7 @@ class Program {
 
             if (game.PlayerHand.Sum(card => card.Value) < retaliationDamage) {
                 Console.WriteLine("Not enough damage in hand to discard. Game Over!");
-                game.IsGameOver = true;
-                game.IsVictory = false;
+                game.LoseGame();
                 break;
             }
 

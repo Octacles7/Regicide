@@ -15,8 +15,8 @@ public class GameState {
     public List<Card> PlayerHand = [];
     public Boss ActiveBoss = null!;
 
-    public bool IsGameOver = false;
-    public bool IsVictory = false;
+    public bool IsGameOver { get; private set; } = false;
+    public bool IsVictory { get; private set; } = false;
 
     public void NewGame() {
         // Generate tavern deck
@@ -143,5 +143,10 @@ public class GameState {
         }
 
         ActiveBoss = new Boss(Castle.Draw(1)[0]);
+    }
+
+    public void LoseGame() {
+        IsGameOver = true;
+        IsVictory = false;
     }
 }

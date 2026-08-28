@@ -4,8 +4,8 @@ public class Boss {
     public Card Card { get; }
     public int MaxAttack { get; }
     public int MaxHealth { get; }
-    public int CurrentAttack { get; set; }
-    public int CurrentHealth { get; set; }
+    public int CurrentAttack { get; private set; }
+    public int CurrentHealth { get; private set; }
 
     public Boss(Card card) {
         Card = card;
