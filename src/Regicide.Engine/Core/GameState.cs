@@ -11,15 +11,30 @@ public class GameState {
     public Deck TurnDiscard = new();
     public Deck Discard = new();
     public Deck Castle = new();
-    public int Gold = GameConstants.InitialGold;
     public List<Card> PlayerHand = [];
     public Boss ActiveBoss = null!;
+
+    public GoldStorage GoldStorage { get; } = new();
+    public PlayerUpgrades Upgrades { get; } = new();
+    public ActiveEffects Effects { get; } = new();
+    public Shop Shop { get; }
 
     public bool IsGameOver { get; private set; } = false;
     public bool IsVictory { get; private set; } = false;
 
+    // Number of plays made against the current boss (used for the time bonus)
+    public int PlaysAgainstBoss { get; private set; } = 0;
+
+    public int MaxHandSize => GameConstants.InitialHandSize + Upgrades.HandSizeLevel;
+
     // Maximum total value of a same-value combo. Can be raised by future upgrades.
     public int ComboLimit { get; private set; } = GameConstants.BaseComboLimit;
+
+    private readonly GoldRewardCalculator _goldCalculator = new();
+
+    public GameState() {
+        Shop = new Shop(this);
+    }
 
     public void IncreaseComboLimit(int amount) {
         if (amount < 0) throw new ArgumentException("Combo limit increase cannot be negative.");
@@ -49,66 +64,137 @@ public class GameState {
         }
         Castle.CastleShuffle();
 
-        // Draw initial hand
+        // Draw initial hand, guaranteeing at least one diamond
         PlayerHand = Tavern.Draw(GameConstants.InitialHandSize);
+        EnsureOpeningDiamond();
 
         // Spawn boss
         SpawnBoss();
     }
 
-    public int PlayCards(List<Card> cards) {
+    // Free automatic mulligan until the opening hand holds a diamond. Cycling the hand through the bottom of the
+    // tavern visits every tavern card within a few iterations, so this always terminates; the cap is a safeguard.
+    private void EnsureOpeningDiamond() {
+        for (int attempt = 0; attempt < GameConstants.TotalCards; attempt++) {
+            if (PlayerHand.Any(card => card.Suit == Suit.Diamonds)) return;
+            Mulligan();
+        }
+    }
+
+    public TurnSummary PlayCards(List<Card> cards) {
         string? error = ValidatePlay(cards);
         if (error != null) throw new ArgumentException(error);
 
-        // Calculate total value and suits
-        int totalValue = cards.Sum(card => card.AttackValue());
-        List<Suit> totalSuits = cards.Select(card => card.Suit).Distinct().ToList();
+        // Combo overflow is only consumed by a play that could not have been made without it
+        if (Effects.ComboOverflow && ValidateCombo(cards, allowOverflow: false) != null) Effects.ComboOverflow = false;
 
         // Remove cards from player hand and add to temporary turn discard
         PlayerHand.RemoveAll(card => cards.Contains(card));
         TurnDiscard.AddToBottom(cards);
 
-        // Do damage
-        int damageDealt = ActiveBoss.DamageHealth(totalValue, totalSuits.Contains(Suit.Clovers));
+        List<Suit> suits = cards.Select(card => card.Suit).Distinct().ToList();
+        return ResolveAttack(cards, PlayValue(cards), suits, bypassImmunity: false, _goldCalculator.ComboMultiplier(cards));
+    }
 
-        // Apply shielding
-        if (totalSuits.Contains(Suit.Spades)) ActiveBoss.ReduceAttack(totalValue);
+    // Finisher: plays the entire hand as one attack, resolving every suit and bypassing boss immunity
+    internal TurnSummary PlayFinisher() {
+        List<Card> cards = [.. PlayerHand];
+        PlayerHand.Clear();
+        TurnDiscard.AddToBottom(cards);
 
-        // Resolve remaining suits
-        if (totalSuits.Contains(Suit.Hearts) && ActiveBoss.Suit != Suit.Hearts) RefreshTavern(totalValue);
-        if (totalSuits.Contains(Suit.Diamonds) && ActiveBoss.Suit != Suit.Diamonds) DrawTavern(Math.Min(totalValue, 8 - PlayerHand.Count));
+        int totalValue = cards.Sum(card => card.AttackValue());
+        return ResolveAttack(cards, totalValue, [.. Enum.GetValues<Suit>()], bypassImmunity: true, multiplier: 1.0, isFinisher: true);
+    }
 
-        // Check for boss defeat
-        if (ActiveBoss.CurrentHealth <= 0) {
+    private TurnSummary ResolveAttack(List<Card> cards, int value, List<Suit> suits, bool bypassImmunity, double multiplier, bool isFinisher = false) {
+        PlaysAgainstBoss++;
+        Boss boss = ActiveBoss;
+        bool IsActive(Suit suit) => suits.Contains(suit) && (bypassImmunity || !IsImmune(suit));
+
+        // Suit powers: hearts before diamonds, then shielding
+        int refreshed = IsActive(Suit.Hearts) ? RefreshTavern(value) : 0;
+        int drawn = IsActive(Suit.Diamonds) ? DrawWithDiamonds(value) : 0;
+
+        int attackBefore = boss.CurrentAttack;
+        int reduced = IsActive(Suit.Spades) ? boss.ReduceAttack(value) : 0;
+
+        // Deal damage
+        int damage = boss.DamageHealth(IsActive(Suit.Clovers) ? value * 2 : value);
+        bool defeated = boss.CurrentHealth <= 0;
+
+        TurnSummary summary = new() {
+            TurnBoss = boss,
+            PlayedCards = cards,
+            IsFinisher = isFinisher,
+            PlayValue = value,
+            DamageDealt = damage,
+            AttackReduced = reduced,
+            CardsRefreshed = refreshed,
+            CardsDrawn = drawn,
+            BossDefeated = defeated,
+            CriticalHit = boss.CurrentHealth == 0,
+            AttackZeroed = attackBefore > 0 && boss.CurrentAttack == 0,
+            TimeBonus = defeated ? _goldCalculator.TimeBonus(PlaysAgainstBoss) : 0,
+            Multiplier = multiplier,
+            Retaliation = defeated ? 0 : boss.CurrentAttack,
+        };
+
+        // Award gold
+        int goldEarned = _goldCalculator.CalculateTurnGold(summary);
+        GoldStorage.AddGold(goldEarned);
+
+        int bankInterest = 0;
+        if (defeated) {
+            if (Upgrades.Bank) {
+                bankInterest = _goldCalculator.BankInterest(GoldStorage.Gold);
+                GoldStorage.AddGold(bankInterest);
+            }
             ResolveDefeatedBoss();
-            return 0;
         }
 
-        return ActiveBoss.CurrentAttack;
+        return summary with {
+            BaseGold = _goldCalculator.CalculateBaseGold(summary),
+            GoldEarned = goldEarned,
+            BankInterest = bankInterest,
+        };
+    }
+
+    public bool IsImmune(Suit suit) => ActiveBoss.Suit == suit && !Effects.BossNullified;
+
+    // Attack value of a play. A lone ace counts as 14 with the ace upgrade.
+    public int PlayValue(List<Card> cards) {
+        if (cards.Count == 1 && cards[0].IsAce && Upgrades.AceFourteen) return ShopConstants.UpgradedAceValue;
+        return cards.Sum(card => card.AttackValue());
     }
 
     // Returns null if the selection is a legal play, otherwise a description of why it is not.
     public string? ValidatePlay(List<Card> cards) {
         string? selectionError = ValidateSelection(cards);
         if (selectionError != null) return selectionError;
+        return ValidateCombo(cards, Effects.ComboOverflow);
+    }
 
+    // Combo shape rules. With overflow, the combo limit is ignored and any number of aces may join a same-value set.
+    private string? ValidateCombo(List<Card> cards, bool allowOverflow) {
         // Single card is always legal
         if (cards.Count == 1) return null;
 
-        // Animal companion: an ace may be paired with exactly one other card (of any value)
-        bool hasAces = cards.Any(card => card.Value == 1);
-        if (hasAces && cards.Count == 2) return null;
+        List<Card> aces = cards.Where(card => card.IsAce).ToList();
+        List<Card> nonAces = cards.Where(card => !card.IsAce).ToList();
 
-        // Otherwise, all cards must share the same value
-        if (cards.Select(card => card.Value).Distinct().Count() > 1) {
-            return hasAces
-                ? "An Ace can only be paired with one other card."
-                : "Combo cards must all share the same value.";
-        }
+        // Animal companion: an ace may be paired with exactly one other card (of any value)
+        if (aces.Count == 1 && nonAces.Count == 1) return null;
+
+        // Non-ace cards (or an all-ace set) must share the same value
+        List<Card> set = nonAces.Count > 0 ? nonAces : aces;
+        if (set.Select(card => card.Value).Distinct().Count() > 1) return "Combo cards must all share the same value.";
+
+        // Extra aces alongside a set require overflow
+        if (aces.Count > 0 && nonAces.Count > 0 && !allowOverflow) return "An Ace can only be paired with one other card.";
 
         // Same-value combos must not exceed the combo limit
         int totalValue = cards.Sum(card => card.AttackValue());
-        if (totalValue > ComboLimit) return $"Combo total of {totalValue} exceeds the combo limit of {ComboLimit}.";
+        if (totalValue > ComboLimit && !allowOverflow) return $"Combo total of {totalValue} exceeds the combo limit of {ComboLimit}.";
 
         return null;
     }
@@ -157,15 +243,55 @@ public class GameState {
         PlayerHand.RemoveAll(card => cards.Contains(card));
     }
 
-    private void RefreshTavern(int count) {
+    // Hearts: shuffle discard and move up to count cards to the bottom of the tavern. Returns cards moved.
+    private int RefreshTavern(int count) {
         Discard.Shuffle();
-        Tavern.AddToBottom(Discard.Draw(Math.Min(count, Discard.Count)));
+        List<Card> refreshed = Discard.Draw(count);
+        Tavern.AddToBottom(refreshed);
         Discard.Sort();
+        return refreshed.Count;
     }
 
-    private void DrawTavern(int count) {
-        if (Tavern.Count == 0) return;
-        PlayerHand.AddRange(Tavern.Draw(Math.Min(count, Tavern.Count)));
+    // Diamonds: draw up to count cards, applying any pending diamond effects. Returns cards drawn.
+    private int DrawWithDiamonds(int count) {
+        bool fromDiscard = Effects.DiamondFromDiscard;
+        Deck source = fromDiscard ? Discard : Tavern;
+        int space = Effects.DiamondOverflow ? count : Math.Max(0, MaxHandSize - PlayerHand.Count);
+
+        if (fromDiscard) source.Shuffle();
+        List<Card> drawn = source.Draw(Math.Min(count, space));
+        if (fromDiscard) source.Sort();
+
+        PlayerHand.AddRange(drawn);
+
+        // Pending diamond effects remain until they actually produce a card
+        if (drawn.Count > 0) {
+            Effects.DiamondOverflow = false;
+            Effects.DiamondFromDiscard = false;
+        }
+
+        return drawn.Count;
+    }
+
+    // Shop actions
+    internal void DrawFromTavern(int count) {
+        PlayerHand.AddRange(Tavern.Draw(count));
+    }
+
+    internal void RefreshEntireDiscard() {
+        Discard.Shuffle();
+        Tavern.AddToBottom(Discard.Draw(Discard.Count));
+    }
+
+    // Hand goes to the bottom of the tavern, then a hand of the same size is drawn from the top
+    internal void Mulligan() {
+        int handSize = PlayerHand.Count;
+        Tavern.AddToBottom(PlayerHand);
+        PlayerHand = Tavern.Draw(handSize);
+    }
+
+    internal void ElevateFaceCards() {
+        Tavern.MoveToTop(card => card.IsFace);
     }
 
     private void ResolveDefeatedBoss() {
@@ -180,6 +306,9 @@ public class GameState {
     }
 
     private void SpawnBoss() {
+        PlaysAgainstBoss = 0;
+        Effects.BossNullified = false;
+
         if (Castle.Count == 0) {
             IsGameOver = true;
             IsVictory = true;

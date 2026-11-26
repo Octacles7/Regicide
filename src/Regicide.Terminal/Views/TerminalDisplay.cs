@@ -1,6 +1,7 @@
 using System;
 using System.Collections.Generic;
 using System.Linq;
+using Regicide.Engine.Core;
 using Regicide.Engine.Models;
 using Regicide.Engine.Constants;
 using Regicide.Terminal.Constants;
@@ -9,11 +10,47 @@ using Regicide.Terminal.Views;
 namespace Regicide.Terminal.Views;
 
 public static class TerminalDisplay {
-    public static void RenderBoard(List<Card> PlayerHand, Boss ActiveBoss, Deck Discard, Deck Tavern, Deck Castle) {
+    public static void RenderBoard(GameState game) {
         PrintBanner("Board Overview");
-        PrintGameStats(ActiveBoss, Discard, Tavern, Castle, 0); // Score is 0
-        PrintBanner("Hand Overview");
-        PrintCards(PlayerHand);
+        PrintGameStats(game.ActiveBoss, game.Discard, game.Tavern, game.Castle, game.GoldStorage.Gold);
+        PrintActiveEffects(game);
+        PrintBanner($"Hand Overview ({game.PlayerHand.Count}/{game.MaxHandSize})");
+        PrintCards(game.PlayerHand);
+    }
+
+    private static void PrintActiveEffects(GameState game) {
+        List<string> effects = [];
+        if (game.Effects.DiamondOverflow) effects.Add("Diamond overflow");
+        if (game.Effects.DiamondFromDiscard) effects.Add("Diamond salvage");
+        if (game.Effects.ComboOverflow) effects.Add("Combo overflow");
+        if (game.Effects.BossNullified) effects.Add("Boss nullified");
+        if (game.Upgrades.AceFourteen) effects.Add("Lone wolf");
+        if (game.Upgrades.Bank) effects.Add("Bank");
+        if (effects.Count == 0) return;
+
+        Console.WriteLine(FormatColour($"Active: {string.Join(", ", effects)}", TerminalConstants.GoldColour));
+    }
+
+    public static void PrintTurnSummary(TurnSummary turn) {
+        string played = turn.IsFinisher ? "FINISHER" : string.Join(" ", turn.PlayedCards.Select(card => card.DisplayName));
+
+        List<string> parts = [];
+        if (turn.DamageDealt > 0) parts.Add($"damage {turn.DamageDealt}x{GoldConstants.PerDamage}");
+        if (turn.AttackReduced > 0) parts.Add($"shield {turn.AttackReduced}x{GoldConstants.PerAttack}");
+        if (turn.CardsRefreshed > 0) parts.Add($"refresh {turn.CardsRefreshed}x{GoldConstants.PerCardRefresh}");
+        if (turn.CardsDrawn > 0) parts.Add($"draw {turn.CardsDrawn}x{GoldConstants.PerCardDraw}");
+        if (turn.CriticalHit) parts.Add($"critical +{GoldConstants.CriticalHit}");
+        if (turn.AttackZeroed) parts.Add($"disarmed +{GoldConstants.FullAttackReduction}");
+        if (turn.TimeBonus > 0) parts.Add($"time +{turn.TimeBonus}");
+
+        string breakdown = parts.Count > 0 ? string.Join(", ", parts) : "no gold sources";
+        string multiplier = turn.Multiplier != 1.0 ? $" x{turn.Multiplier:0.##}" : "";
+        string bank = turn.BankInterest > 0 ? $" | bank +{turn.BankInterest}" : "";
+        string defeat = turn.BossDefeated ? $" | {turn.TurnBoss.BossName} defeated!" : "";
+
+        Console.WriteLine(FormatColour(
+            $"Last play: {played} (value {turn.PlayValue}) -> +{turn.GoldEarned} gold [{breakdown} = {turn.BaseGold}{multiplier}]{bank}{defeat}",
+            TerminalConstants.GoldColour));
     }
 
     private static string CentreText(string text, int width) {

@@ -40,15 +40,15 @@ public class Boss {
         return $"Attack: {CurrentAttack}  Health: {CurrentHealth}";
     }
 
-    public int DamageHealth(int damage, bool hasClovers) {
-        int damageDealt = hasClovers && Suit != Suit.Clovers ? 2 * damage : damage;
-        CurrentHealth -= damageDealt;
+    // Suit immunity is resolved by the caller. Returns damage that landed, capped at remaining health (no overkill).
+    public int DamageHealth(int damage) {
+        int damageDealt = Math.Min(damage, Math.Max(CurrentHealth, 0));
+        CurrentHealth -= damage;
         return damageDealt;
     }
 
+    // Suit immunity is resolved by the caller. Returns the actual reduction applied.
     public int ReduceAttack(int reduction) {
-        if (Suit == Suit.Spades) return 0;
-
         int trueReduction = Math.Min(reduction, CurrentAttack);
         CurrentAttack -= trueReduction;
         return trueReduction;

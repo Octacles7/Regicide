@@ -52,6 +52,15 @@ public class Deck {
         return drawnCards;
     }
 
+    // Moves all matching cards to the top of the deck, preserving their relative order
+    public void MoveToTop(Func<Card, bool> predicate) {
+        List<Card> matching = _cards.Where(predicate).ToList();
+        _cards.RemoveAll(card => predicate(card));
+        _cards.InsertRange(0, matching);
+    }
+
+    public bool Any(Func<Card, bool> predicate) => _cards.Any(predicate);
+
     public void Sort() => _cards.Sort();
 
     public string Display() => string.Join(" ", _cards.Select(card => card.DisplayName));

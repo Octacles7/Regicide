@@ -9,9 +9,10 @@ public static class GoldConstants {
     public const int CriticalHit = 50;
     public const int FullAttackReduction = 100;
 
-    public const int MaxTimeBonus = 50;
-    public const int MaxBonusTurns = 2;
+    // Time bonus paid on boss defeat, indexed by number of plays taken (1 play = index 0). Beyond the list pays 0.
+    public static readonly int[] TimeBonusByPlays = [50, 25, 10, 5];
 
-    public const float AceComboMultiplier = 1.5f;
-    public const float MultipleComboMultiplier = 1.0f;
+    public const double AceComboMultiplier = 1.5;
+    public const double MultipleComboMultiplier = 1.0;
+    public const double BankMultiplier = 1.25;
 }

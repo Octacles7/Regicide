@@ -8,6 +8,9 @@ public enum Suit {
 }
 
 public record Card(Suit Suit, int Value) : IComparable<Card> {
+    public bool IsAce => Value == 1;
+    public bool IsFace => Value >= 11;
+
     public string DisplayName {
         get {
             string valueString = Value switch {
