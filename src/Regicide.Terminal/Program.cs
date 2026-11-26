@@ -19,30 +19,32 @@ class Program {
             // Display board
             TerminalDisplay.RenderBoard(game.PlayerHand, game.ActiveBoss, game.Discard, game.Tavern, game.Castle);
 
-            // Player action
-            Console.WriteLine("ACTIONS: Type space-separated cards to play a combo (e.g., '2H', '4S 4D', or 'JH').");
-            Console.Write("Your Move: ");
-            string input = Console.ReadLine() ?? string.Empty;
+            // A player with no cards cannot play, and loses
+            if (game.PlayerHand.Count == 0) {
+                Console.WriteLine("No cards left in hand to play. Game Over!");
+                game.LoseGame();
+                break;
+            }
 
-            switch (input.ToLower()[0]) {
-                case 'q':
-                    Console.WriteLine("Quitting game...");
-                    return;
-                default:
-                    break;
+            // Player action
+            Console.WriteLine("ACTIONS: Type space-separated cards to play a combo (e.g., '2H', '4S 4D', or 'JH'), or 'quit' to exit.");
+            Console.Write("Your Move: ");
+            string input = (Console.ReadLine() ?? string.Empty).Trim();
+
+            if (IsQuitCommand(input)) {
+                Console.WriteLine("Quitting game...");
+                return;
             }
 
             // Card resolution
-            List<Card> chosenCards = InputParser.ParseCards(input, game.PlayerHand);
-
-            if (chosenCards.Count == 0) {
-                Console.WriteLine("No cards selected. Press any key to continue...");
-                Console.ReadKey();
+            if (!InputParser.TryParseCards(input, out List<Card> chosenCards, out string parseError)) {
+                Pause(parseError);
                 continue;
             }
-            if (!game.IsValidMove(chosenCards)) {
-                Console.WriteLine("Invalid move. Press any key to continue...");
-                Console.ReadKey();
+
+            string? playError = game.ValidatePlay(chosenCards);
+            if (playError != null) {
+                Pause($"Invalid move: {playError}");
                 continue;
             }
 
@@ -51,8 +53,8 @@ class Program {
 
             if (retaliationDamage == 0) continue;
 
-            if (game.PlayerHand.Sum(card => card.Value) < retaliationDamage) {
-                Console.WriteLine("Not enough damage in hand to discard. Game Over!");
+            if (!game.CanSurvive(retaliationDamage)) {
+                Console.WriteLine($"The boss retaliates for {retaliationDamage} damage, but your hand is only worth {game.HandDiscardValue()}. Game Over!");
                 game.LoseGame();
                 break;
             }
@@ -64,19 +66,32 @@ class Program {
                 Console.Write("Cards to discard: ");
                 string discardInput = Console.ReadLine() ?? string.Empty;
 
-                List<Card> discardCards = InputParser.ParseCards(discardInput, game.PlayerHand);
-
-                if (discardCards.Sum(card => card.Value) >= retaliationDamage) {
-                    game.Discard.AddToBottom(discardCards);
-                    game.PlayerHand.RemoveAll(card => discardCards.Contains(card));
-                    break;
+                if (!InputParser.TryParseCards(discardInput, out List<Card> discardCards, out string discardParseError)) {
+                    Pause(discardParseError);
+                    continue;
                 }
 
-                Console.WriteLine("Not enough damage discarded. Please select cards again. Press any key to continue...");
-                Console.ReadKey();
+                string? discardError = game.ValidateDiscard(discardCards, retaliationDamage);
+                if (discardError != null) {
+                    Pause($"{discardError} Please select cards again.");
+                    continue;
+                }
+
+                game.DiscardCards(discardCards, retaliationDamage);
+                break;
             }
         }
 
         TerminalDisplay.PrintGameOver(game.IsVictory);
+    }
+
+    private static bool IsQuitCommand(string input) {
+        return input.Equals("q", StringComparison.OrdinalIgnoreCase)
+            || input.Equals("quit", StringComparison.OrdinalIgnoreCase);
+    }
+
+    private static void Pause(string message) {
+        Console.WriteLine($"{message} Press any key to continue...");
+        Console.ReadKey();
     }
 }

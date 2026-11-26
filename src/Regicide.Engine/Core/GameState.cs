@@ -18,6 +18,14 @@ public class GameState {
     public bool IsGameOver { get; private set; } = false;
     public bool IsVictory { get; private set; } = false;
 
+    // Maximum total value of a same-value combo. Can be raised by future upgrades.
+    public int ComboLimit { get; private set; } = GameConstants.BaseComboLimit;
+
+    public void IncreaseComboLimit(int amount) {
+        if (amount < 0) throw new ArgumentException("Combo limit increase cannot be negative.");
+        ComboLimit += amount;
+    }
+
     public void NewGame() {
         // Generate tavern deck
         for (int i = 1; i <= 10; i++) {
@@ -49,10 +57,8 @@ public class GameState {
     }
 
     public int PlayCards(List<Card> cards) {
-        if (cards.Count == 0) throw new ArgumentException("No cards selected. Please select at least one card to play.");
-
-        // Check that all cards are in hand
-        CheckCardsInHand(cards);
+        string? error = ValidatePlay(cards);
+        if (error != null) throw new ArgumentException(error);
 
         // Calculate total value and suits
         int totalValue = cards.Sum(card => card.AttackValue());
@@ -81,32 +87,70 @@ public class GameState {
         return ActiveBoss.CurrentAttack;
     }
 
-    private void CheckCardsInHand(List<Card> cards) {
-        List<Card> missingCards = cards.Where(card => !PlayerHand.Contains(card)).ToList();
-        if (missingCards.Count == 0) return;
-        if (missingCards.Count == 1) throw new ArgumentException($"Invalid card: {missingCards[0].DisplayName} does not exist in hand.");
-        throw new ArgumentException($"Invalid cards: {string.Join(", ", missingCards.Select(card => card.DisplayName))} do not exist in hand.");
+    // Returns null if the selection is a legal play, otherwise a description of why it is not.
+    public string? ValidatePlay(List<Card> cards) {
+        string? selectionError = ValidateSelection(cards);
+        if (selectionError != null) return selectionError;
+
+        // Single card is always legal
+        if (cards.Count == 1) return null;
+
+        // Animal companion: an ace may be paired with exactly one other card (of any value)
+        bool hasAces = cards.Any(card => card.Value == 1);
+        if (hasAces && cards.Count == 2) return null;
+
+        // Otherwise, all cards must share the same value
+        if (cards.Select(card => card.Value).Distinct().Count() > 1) {
+            return hasAces
+                ? "An Ace can only be paired with one other card."
+                : "Combo cards must all share the same value.";
+        }
+
+        // Same-value combos must not exceed the combo limit
+        int totalValue = cards.Sum(card => card.AttackValue());
+        if (totalValue > ComboLimit) return $"Combo total of {totalValue} exceeds the combo limit of {ComboLimit}.";
+
+        return null;
     }
 
-    public bool IsValidMove(List<Card> cards) {
-        // Trivial cases
-        if (cards.Count == 0) return false;
-        if (cards.Count == 1) return true;
+    public bool IsValidMove(List<Card> cards) => ValidatePlay(cards) == null;
 
-        // Cannot play cards not in hand
-        if (cards.Any(card => !PlayerHand.Contains(card))) return false;
+    // Total value available in hand to absorb boss retaliation
+    public int HandDiscardValue() => PlayerHand.Sum(card => card.AttackValue());
 
-        // Cannot combine cards of different values (except for aces)
-        bool hasAces = cards.Any(card => card.Value == 1);
-        int distinctValues = cards.Select(card => card.Value).Distinct().Count();
-        if (distinctValues > 2 || (distinctValues == 2 && !hasAces)) return false;
+    public bool CanSurvive(int damage) => HandDiscardValue() >= damage;
 
-        // Total value excluding aces must not exceed 10 if there are multiple non-ace cards
-        int totalValueWithoutAces = cards.Where(card => card.Value != 1).Sum(card => card.Value);
-        bool hasMultipleDistinctNonAces = cards.Where(card => card.Value != 1).Select(card => card.Value).Distinct().Count() > 1;
-        if (hasMultipleDistinctNonAces && totalValueWithoutAces > 10) return false;
+    // Returns null if the selection may be discarded to absorb the given damage, otherwise a reason.
+    public string? ValidateDiscard(List<Card> cards, int damage) {
+        string? selectionError = ValidateSelection(cards);
+        if (selectionError != null) return selectionError;
 
-        return true;
+        int totalValue = cards.Sum(card => card.AttackValue());
+        if (totalValue < damage) return $"Discarded value of {totalValue} is not enough to absorb {damage} damage.";
+
+        return null;
+    }
+
+    public void DiscardCards(List<Card> cards, int damage) {
+        string? error = ValidateDiscard(cards, damage);
+        if (error != null) throw new ArgumentException(error);
+
+        PlayerHand.RemoveAll(card => cards.Contains(card));
+        Discard.AddToBottom(cards);
+    }
+
+    // Shared checks: selection is non-empty, has no repeated cards, and every card is in hand
+    private string? ValidateSelection(List<Card> cards) {
+        if (cards.Count == 0) return "No cards selected.";
+
+        List<string> duplicates = cards.GroupBy(card => card).Where(group => group.Count() > 1).Select(group => group.Key.DisplayName).ToList();
+        if (duplicates.Count > 0) return $"Each card can only be selected once: {string.Join(", ", duplicates)}.";
+
+        List<string> missing = cards.Where(card => !PlayerHand.Contains(card)).Select(card => card.DisplayName).ToList();
+        if (missing.Count == 1) return $"{missing[0]} is not in your hand.";
+        if (missing.Count > 1) return $"{string.Join(", ", missing)} are not in your hand.";
+
+        return null;
     }
 
     public void RemoveCardsFromHand(List<Card> cards) {
